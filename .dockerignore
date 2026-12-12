@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+.venv
+__pycache__
+*.py[cod]
+*.DS_Store
+chroma_data
+cloned_repos
+frontend
+README.md
+

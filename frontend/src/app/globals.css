@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 226, 200, 0.72) 0%, transparent 45%),
+    radial-gradient(circle at 88% 20%, rgba(233, 224, 255, 0.75) 0%, transparent 48%),
+    radial-gradient(circle at 50% 85%, rgba(255, 244, 235, 0.7) 0%, transparent 55%),
+    linear-gradient(120deg, #fff5eb 0%, #fdf8f5 46%, #f4eeff 100%);
+  background-attachment: fixed;
+  color: #0f172a;
+  min-height: 100vh;
+}
+
+/* Syntax highlighting theme for code blocks inside assistant markdown */
+.prose-repo pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.125rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  margin: 0.75rem 0;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.prose-repo pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.prose-repo :not(pre) > code {
+  background: #f1f5f9;
+  color: #c2410c;
+  padding: 0.15rem 0.4rem;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  border: 1px solid #e2e8f0;
+}
+
+.prose-repo p {
+  margin-bottom: 0.65rem;
+  line-height: 1.65;
+}
+
+.prose-repo p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-repo ul,
+.prose-repo ol {
+  margin: 0.5rem 0 0.75rem 1.25rem;
+  space-y: 0.25rem;
+}
+
+.prose-repo ul {
+  list-style-type: disc;
+}
+
+.prose-repo ol {
+  list-style-type: decimal;
+}
+
+.prose-repo li {
+  margin-bottom: 0.25rem;
+  line-height: 1.6;
+}
+
+.prose-repo h1,
+.prose-repo h2,
+.prose-repo h3,
+.prose-repo h4 {
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.prose-repo h1:first-child,
+.prose-repo h2:first-child,
+.prose-repo h3:first-child {
+  margin-top: 0;
+}
+
+/* Highlight.js minimal dark token colors */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-link {
+  color: #c084fc;
+}
+
+.hljs-function .hljs-keyword {
+  color: #c084fc;
+}
+
+.hljs-string,
+.hljs-title,
+.hljs-name,
+.hljs-type,
+.hljs-attribute,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition,
+.hljs-variable,
+.hljs-template-tag,
+.hljs-template-variable {
+  color: #7dd3fc;
+}
+
+.hljs-string {
+  color: #86efac;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-deletion,
+.hljs-meta {
+  color: #94a3b8;
+}
+
+.hljs-number,
+.hljs-regexp,
+.hljs-built_in,
+.hljs-params {
+  color: #fdba74;
+}
+

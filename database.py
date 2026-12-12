@@ -220,3 +220,12 @@ def get_collection_stats() -> Dict[str, Any]:
         "collection_name": COLLECTION_NAME,
         "total_vectors": collection.count(),
     }
+
+
+def repo_has_vectors(repo_id: str) -> bool:
+    """
+    Return ``True`` if at least one vector exists in ChromaDB for ``repo_id``.
+    """
+    collection = get_collection()
+    result = collection.get(where={"repo_id": repo_id}, limit=1, include=[])
+    return bool(result and result.get("ids"))

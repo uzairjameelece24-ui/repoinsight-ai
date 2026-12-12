@@ -1,59 +1,68 @@
+---
+title: RepoInsight AI
+emoji: 🔍
+colorFrom: yellow
+colorTo: purple
+sdk: docker
+app_port: 7860
+---
+
 # RepoInsight AI
 
-RepoInsight AI is a highly performant, production-grade Retrieval-Augmented Generation (RAG) platform designed to ingest, index, and query entire Git codebases using advanced AI models. It acts as an intelligent assistant that instantly parses vast repositories, maps code structures semantically into a local Vector Database, and answers complex developer queries with precise file and line-number citations.
+RepoInsight AI is a Retrieval-Augmented Generation (RAG) platform that lets you ask natural-language questions about any public GitHub repository and get grounded answers with exact file and line-level citations.
 
 ## Features
 
-- **Multi-Codebase Context Management**: Seamlessly ingest multiple repositories (like `uvicorn`, `fastapi`, or your own projects), switch between them on the fly, and securely delete context via an O(1) disk teardown.
-- **Advanced RAG Pipeline**: Combines local SentenceTransformers embeddings (`all-MiniLM-L6-v2`) with ChromaDB for blazing-fast local vector search, passed to Groq's high-speed inference endpoints for instant semantic responses.
-- **Robust Git Parsing Engine**: Safely clones repositories, aggressively filters binary and junk files via immutable rulesets, and implements syntax-aware text chunking to preserve code integrity.
-- **Premium Glassmorphism UI**: A completely custom, zero-dependency, dark-mode frontend built with pure HTML, CSS, and Vanilla JavaScript, featuring smooth micro-animations, context switching, and inline code snippet visualizations.
-- **Thread-Safe Backend architecture**: Built on FastAPI with asynchronous routing, thread-pooled disk I/O, strict Pydantic data validation, and custom structured JSON logging.
+- **Instant Demo (`pallets/flask`)**: Pre-indexed at startup so you can query a real codebase immediately with zero wait time.
+- **Language-Aware Code Chunking**: Uses LangChain text splitters across Python, JS/TS, Java, Go, C/C++, Rust, Ruby, and more while tracking exact `line_start`–`line_end` spans.
+- **Line-Level GitHub Citations**: Every answer includes clickable citation chips (`file_path:start-end`) linking directly to the exact lines on GitHub, plus inline snippet previews.
+- **Production Hardening**: Enforces a 50 MB repository size limit, per-IP query rate limiting (10 req/min), CORS protection, and `/health` readiness monitoring.
+- **Modern Next.js Frontend**: Warm editorial UI built with Next.js (App Router), TypeScript, Tailwind CSS, and syntax-highlighted Markdown.
 
 ## Tech Stack
 
-- **Backend**: FastAPI, Python 3.10+, Uvicorn, Pydantic
-- **AI & RAG**: Groq API, ChromaDB (Local Vector Store), SentenceTransformers
-- **Frontend**: Pure HTML5, CSS3 (Glassmorphism design), Vanilla JavaScript
-- **Version Control Handling**: GitPython
+- **Frontend**: Next.js (App Router), TypeScript, Tailwind CSS, `react-markdown`, `rehype-highlight`
+- **Backend**: FastAPI, Python 3.11, Uvicorn, Pydantic
+- **RAG & AI**: LangChain Text Splitters, SentenceTransformers (`all-MiniLM-L6-v2`), ChromaDB, Groq (`qwen/qwen3.8-27b`)
+- **Deployment**: Hugging Face Spaces (Docker SDK) + Vercel
 
-## Installation & Setup
+## Local Setup
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/repoinsight-ai.git
-   cd repoinsight-ai
-   ```
+### 1. Backend
 
-2. **Set up a virtual environment:**
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-   ```
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Add your GROQ_API_KEY to .env
+python main.py
+```
 
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+The FastAPI server starts on `http://localhost:8000` (or `PORT=7860` in Docker).
 
-4. **Environment Variables:**
-   Create a `.env` file in the root directory and add your Groq API key:
-   ```env
-   GROQ_API_KEY=gsk_your_groq_api_key_here
-   ```
+### 2. Frontend
 
-5. **Run the Application:**
-   ```bash
-   python main.py
-   ```
-   *The server will start on `http://localhost:8000/`. The frontend dashboard will be served directly at the root endpoint.*
+```bash
+cd frontend
+npm install
+cp .env.example .env.local
+# Ensure NEXT_PUBLIC_API_URL=http://localhost:8000
+npm run dev
+```
 
-## How it Works
+Open `http://localhost:3000` in your browser.
 
-1. **Ingest:** Enter a Git URL into the dashboard. The backend performs a shallow clone, strips out noise (`node_modules`, binaries, `.git`), and divides the remaining source files into overlapping semantic chunks.
-2. **Embed:** Code chunks are passed through an embedding model and mapped into a high-dimensional vector space stored locally via ChromaDB.
-3. **Query:** When you ask a question (e.g. *"Where is the core router logic?"*), your query is embedded, and ChromaDB retrieves the Top-K most relevant code snippets.
-4. **Generate:** These snippets are injected into a highly defensive system prompt alongside your query and sent to the LLM to generate an accurate, grounded response with exact source code citations.
+## API Endpoints
+
+- `GET /health` — Service health, vector count, and demo readiness
+- `GET /api/demo` — Pre-indexed demo repo metadata and sample questions
+- `POST /api/index` — Start async indexing (`cloning → chunking → embedding → ready`)
+- `GET /api/index/status/{job_id}` — Poll async indexing progress
+- `POST /api/ingest` — Synchronous repository ingestion
+- `POST /api/query` — Query an indexed repository (rate-limited: 10 req/min/IP)
+- `DELETE /api/repo/{repo_id}` — Delete indexed vectors and cloned workspace
 
 ## License
-This project is open-source and available under the MIT License.
+
+MIT

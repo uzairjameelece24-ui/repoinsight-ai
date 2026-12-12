@@ -68,7 +68,7 @@ class Settings(BaseSettings):
         description="SentenceTransformers embedding model name.",
     )
     CHAT_MODEL: str = Field(
-        default="llama-3.1-8b-instant",
+        default="qwen/qwen3.8-27b",
         description="Groq chat completion model name.",
     )
     MAX_CHUNK_SIZE: int = Field(
@@ -91,6 +91,36 @@ class Settings(BaseSettings):
         default=100,
         ge=1,
         description="ChromaDB batch upload size.",
+    )
+    ALLOWED_ORIGINS: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000",
+        description="Comma-separated list of allowed CORS origins.",
+    )
+    ALLOWED_ORIGIN_REGEX: str = Field(
+        default=r"https://.*\.vercel\.app",
+        description="Regex pattern for allowed CORS origins (e.g. Vercel deployments).",
+    )
+    MAX_REPO_SIZE_MB: int = Field(
+        default=50,
+        ge=1,
+        description="Maximum allowed repository size in megabytes.",
+    )
+    RATE_LIMIT_PER_MINUTE: int = Field(
+        default=10,
+        ge=1,
+        description="Maximum number of query requests per minute per client IP.",
+    )
+    DEMO_REPO_URL: str = Field(
+        default="https://github.com/pallets/flask",
+        description="GitHub URL of the demo repository pre-indexed at startup.",
+    )
+    DEMO_REPO_ID: str = Field(
+        default="pallets-flask",
+        description="Repository ID namespace for the pre-indexed demo repository.",
+    )
+    PREINDEX_DEMO_ON_STARTUP: bool = Field(
+        default=True,
+        description="Whether to pre-index the demo repository on application startup.",
     )
 
     @field_validator("GROQ_API_KEY")

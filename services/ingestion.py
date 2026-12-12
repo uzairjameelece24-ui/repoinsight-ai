@@ -19,20 +19,30 @@ Design Notes
 """
 
 import hashlib
+import json
 import logging
 import os
 import re
 import shutil
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Generator, List, Optional
+from typing import Any, Dict, Generator, List, Optional, Tuple
 
 import git
+import httpx
 from git.exc import GitCommandError, InvalidGitRepositoryError
 
 from config import get_settings
 
 logger = logging.getLogger(__name__)
+
+_registry_lock = threading.Lock()
+
+
+class RepoTooLargeError(RuntimeError):
+    """Raised when a repository exceeds the configured maximum size limit."""
+    pass
 
 
 # ── Exclusion filter ─────────────────────────────────────────────────────────
@@ -282,6 +292,140 @@ def _is_likely_binary(file_path: Path) -> bool:
         return True
 
 
+def parse_github_owner_repo(repo_url: str) -> Optional[Tuple[str, str]]:
+    """
+    Extract ``(owner, repo)`` from a GitHub HTTPS or SSH URL.
+    Returns ``None`` if the URL is not a recognized GitHub repository URL.
+    """
+    cleaned = repo_url.strip().rstrip("/")
+    if cleaned.endswith(".git"):
+        cleaned = cleaned[:-4]
+
+    https_match = re.match(
+        r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+)$",
+        cleaned,
+    )
+    if https_match:
+        return https_match.group(1), https_match.group(2)
+
+    ssh_match = re.match(
+        r"^git@github\.com:([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+)$",
+        cleaned,
+    )
+    if ssh_match:
+        return ssh_match.group(1), ssh_match.group(2)
+
+    return None
+
+
+def check_github_repo_size(repo_url: str, max_size_mb: int) -> None:
+    """
+    Query the GitHub REST API for repository size before cloning.
+    Raises ``RepoTooLargeError`` if GitHub reports a size above ``max_size_mb``.
+    Silently falls back to post-clone disk checks if the API is unreachable or rate-limited.
+    """
+    parsed = parse_github_owner_repo(repo_url)
+    if not parsed:
+        return
+
+    owner, repo = parsed
+    api_url = f"https://api.github.com/repos/{owner}/{repo}"
+    try:
+        with httpx.Client(timeout=5.0, follow_redirects=True) as client:
+            resp = client.get(
+                api_url,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "RepoInsightAI/1.0"},
+            )
+        if resp.status_code == 200:
+            size_kb = resp.json().get("size", 0)
+            size_mb = size_kb / 1024.0
+            if size_mb > max_size_mb:
+                raise RepoTooLargeError(
+                    f"Repository '{owner}/{repo}' is {size_mb:.1f} MB, which exceeds "
+                    f"the {max_size_mb} MB limit."
+                )
+        elif resp.status_code == 404:
+            raise RuntimeError(
+                f"GitHub repository '{owner}/{repo}' was not found or is private."
+            )
+    except (RepoTooLargeError, RuntimeError):
+        raise
+    except Exception as exc:
+        logger.debug("Pre-clone GitHub size check skipped for '%s': %s", repo_url, exc)
+
+
+def get_directory_size_bytes(path: Path) -> int:
+    """Compute total disk size in bytes of all files under ``path``."""
+    total = 0
+    for dirpath, _, filenames in os.walk(path):
+        for fname in filenames:
+            fp = Path(dirpath) / fname
+            try:
+                if not fp.is_symlink():
+                    total += fp.stat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def _registry_path() -> Path:
+    settings = get_settings()
+    base = Path(settings.CHROMA_DB_DIR).resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    return base / "repo_registry.json"
+
+
+def _load_registry_unlocked() -> Dict[str, Dict[str, Any]]:
+    path = _registry_path()
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def register_repo(
+    repo_id: str,
+    repo_url: str,
+    total_files: int = 0,
+    total_chunks: int = 0,
+    is_demo: bool = False,
+) -> None:
+    """Persist repository metadata (URL, counts, demo flag) to disk."""
+    with _registry_lock:
+        data = _load_registry_unlocked()
+        data[repo_id] = {
+            "repo_id": repo_id,
+            "repo_url": repo_url.rstrip("/").removesuffix(".git"),
+            "total_files": total_files,
+            "total_chunks": total_chunks,
+            "is_demo": is_demo,
+        }
+        _registry_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def unregister_repo(repo_id: str) -> None:
+    """Remove repository metadata from disk registry."""
+    with _registry_lock:
+        data = _load_registry_unlocked()
+        if repo_id in data:
+            del data[repo_id]
+            _registry_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def get_repo_record(repo_id: str) -> Optional[Dict[str, Any]]:
+    """Fetch stored metadata for ``repo_id`` if present."""
+    with _registry_lock:
+        return _load_registry_unlocked().get(repo_id)
+
+
+def list_repo_records() -> Dict[str, Dict[str, Any]]:
+    """Return all registered repository metadata keyed by ``repo_id``."""
+    with _registry_lock:
+        return _load_registry_unlocked()
+
+
 # ── Core service functions ────────────────────────────────────────────────────
 
 
@@ -291,7 +435,7 @@ def clone_repository(repo_url: str, repo_id: str) -> Path:
 
     A shallow clone (``depth=1``) is performed to minimise disk usage and
     clone latency. If a clone directory already exists for ``repo_id``, it
-    is deleted first to ensure a clean state.
+    is deleted first to ensure a clean state. Enforces ``MAX_REPO_SIZE_MB``.
 
     Parameters
     ----------
@@ -307,9 +451,17 @@ def clone_repository(repo_url: str, repo_id: str) -> Path:
 
     Raises
     ------
+    RepoTooLargeError
+        If the repository exceeds ``MAX_REPO_SIZE_MB``.
     RuntimeError
         If the ``git clone`` operation fails for any reason.
     """
+    settings = get_settings()
+    max_mb = settings.MAX_REPO_SIZE_MB
+
+    # Fast pre-flight check via GitHub REST API before downloading
+    check_github_repo_size(repo_url, max_mb)
+
     clone_dir = _get_clone_dir(repo_id)
 
     # Wipe any existing clone to ensure a clean re-index
@@ -326,11 +478,28 @@ def clone_repository(repo_url: str, repo_id: str) -> Path:
             single_branch=True,
         )
     except GitCommandError as exc:
+        if clone_dir.exists():
+            shutil.rmtree(clone_dir, ignore_errors=True)
         raise RuntimeError(
             f"Git clone failed for URL '{repo_url}': {exc}"
         ) from exc
 
-    logger.info("Clone complete: '%s'.", clone_dir)
+    # Post-clone disk size enforcement
+    size_bytes = get_directory_size_bytes(clone_dir)
+    size_mb = size_bytes / (1024 * 1024)
+    if size_mb > max_mb:
+        logger.warning(
+            "Cloned repo '%s' is %.1f MB (> %d MB limit). Cleaning up.",
+            repo_id,
+            size_mb,
+            max_mb,
+        )
+        shutil.rmtree(clone_dir, ignore_errors=True)
+        raise RepoTooLargeError(
+            f"Repository size ({size_mb:.1f} MB) exceeds the {max_mb} MB limit."
+        )
+
+    logger.info("Clone complete: '%s' (%.2f MB).", clone_dir, size_mb)
     return clone_dir
 
 

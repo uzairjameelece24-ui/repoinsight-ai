@@ -222,6 +222,10 @@ class QueryResponse(BaseModel):
         Array of source file locations that were provided as context to the LLM.
     repo_id : str
         The repository namespace that was queried.
+    repo_url : Optional[str]
+        The original Git repository URL if known.
+    response_time_ms : Optional[float]
+        Server-side query latency in milliseconds.
     """
 
     answer: str = Field(
@@ -233,6 +237,14 @@ class QueryResponse(BaseModel):
         description="Source code locations used as context for the answer.",
     )
     repo_id: str = Field(..., examples=["fastapi-main"])
+    repo_url: Optional[str] = Field(
+        default=None,
+        description="Original repository URL for building line-level citations.",
+    )
+    response_time_ms: Optional[float] = Field(
+        default=None,
+        description="Server-side pipeline execution time in milliseconds.",
+    )
 
     model_config = {
         "json_schema_extra": {
@@ -247,6 +259,8 @@ class QueryResponse(BaseModel):
                     }
                 ],
                 "repo_id": "fastapi-main",
+                "repo_url": "https://github.com/tiangolo/fastapi",
+                "response_time_ms": 420.5,
             }
         }
     }
@@ -316,3 +330,55 @@ class ErrorDetail(BaseModel):
             }
         }
     }
+
+
+# ── Health, Async Indexing & Demo Endpoints ──────────────────────────────────
+
+
+class HealthResponse(BaseModel):
+    """Response for ``GET /health``."""
+
+    status: str = Field(..., examples=["ok"])
+    version: str = Field(..., examples=["1.0.0"])
+    total_vectors: int = Field(..., ge=0)
+    demo_repo_id: str = Field(..., examples=["pallets-flask"])
+    demo_ready: bool = Field(...)
+    demo_stage: str = Field(..., examples=["ready"])
+
+
+class IndexJobResponse(BaseModel):
+    """Response for ``POST /api/index``."""
+
+    job_id: str
+    repo_id: str
+    repo_url: str
+    stage: str = Field(..., description="cloning | chunking | embedding | ready | error")
+    message: str
+    total_files: int = 0
+    total_chunks: int = 0
+
+
+class IndexStatusResponse(BaseModel):
+    """Response for ``GET /api/index/status/{job_id}``."""
+
+    job_id: str
+    repo_id: str
+    repo_url: str
+    stage: str = Field(..., description="queued | cloning | chunking | embedding | ready | error")
+    progress: int = Field(..., ge=0, le=100)
+    total_files: int = 0
+    total_chunks: int = 0
+    message: str = ""
+    error: Optional[str] = None
+
+
+class DemoInfoResponse(BaseModel):
+    """Response for ``GET /api/demo``."""
+
+    repo_id: str
+    repo_url: str
+    ready: bool
+    stage: str
+    total_files: int = 0
+    total_chunks: int = 0
+    sample_questions: List[str] = Field(default_factory=list)
