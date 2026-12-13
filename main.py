@@ -221,7 +221,7 @@ def _execute_ingestion_pipeline(
             "message": "Parsing produced no chunks. Check file contents.",
         }
 
-    # 5. Embed all chunks
+    # 5. Embed all chunks in memory-friendly batches
     _report(
         "embedding",
         65,
@@ -230,7 +230,7 @@ def _execute_ingestion_pipeline(
         f"Embedding {total_chunks} code chunks across {total_files} files...",
     )
     texts = [cr.content for cr in chunk_records]
-    EMBED_BATCH = 1000
+    EMBED_BATCH = 128
     all_vectors = []
     for batch_start in range(0, total_chunks, EMBED_BATCH):
         batch_texts = texts[batch_start: batch_start + EMBED_BATCH]
