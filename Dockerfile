@@ -16,10 +16,9 @@ RUN apt-get update && \
 RUN useradd -m -u 1000 user
 WORKDIR /app
 
-# Install CPU-only PyTorch first to keep the image small, then Python deps
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+# Install CPU-only PyTorch and Python deps together so pip resolves versions cleanly
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1 -r requirements.txt
 
 # Pre-cache SentenceTransformers embedding model into the image
 RUN mkdir -p /home/user/.cache/huggingface /app/chroma_data /app/cloned_repos && \
