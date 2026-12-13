@@ -193,6 +193,11 @@ def _execute_ingestion_pipeline(
     # 3. Walk & collect files
     _report("chunking", 40, 0, 0, "Walking repository tree and parsing code language-aware...")
     file_records = list(walk_repository(clone_path))
+    if is_demo:
+        # Keep demo pre-indexing lightweight for 512 MB free-tier containers
+        src_only = [f for f in file_records if f.relative_path.startswith("src/")]
+        if src_only:
+            file_records = src_only
     total_files = len(file_records)
     logger.info("Collected %d source file(s) for indexing.", total_files)
 
