@@ -1,5 +1,10 @@
-export const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+const DEFAULT_API_URL = "https://uzairjameelece24-ui--repoinsight-ai-fastapi-app.modal.run";
+const rawEnvUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim();
+export const API_BASE_URL = (
+  rawEnvUrl && !rawEnvUrl.includes("modal.com/apps/")
+    ? rawEnvUrl
+    : DEFAULT_API_URL
+).replace(/\/+$/, "");
 
 export const GITHUB_REPO_LINK = "https://github.com/uzairjameelece24-ui/repoinsight-ai";
 
