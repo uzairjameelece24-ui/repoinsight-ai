@@ -16,6 +16,7 @@ GET    /                        Dashboard UI / API landing page.
 """
 
 import asyncio
+import gc
 import logging
 import os
 import sys
@@ -230,7 +231,7 @@ def _execute_ingestion_pipeline(
         f"Embedding {total_chunks} code chunks across {total_files} files...",
     )
     texts = [cr.content for cr in chunk_records]
-    EMBED_BATCH = 128
+    EMBED_BATCH = 64
     all_vectors = []
     for batch_start in range(0, total_chunks, EMBED_BATCH):
         batch_texts = texts[batch_start: batch_start + EMBED_BATCH]
@@ -253,6 +254,8 @@ def _execute_ingestion_pipeline(
         documents=texts,
         metadatas=metadatas,
     )
+    del all_vectors, texts, ids, metadatas, chunk_records, file_records
+    gc.collect()
 
     register_repo(
         repo_id=repo_id,
