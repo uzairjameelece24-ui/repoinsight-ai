@@ -22,6 +22,7 @@ Design Notes
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
+import httpx
 from groq import Groq
 from sentence_transformers import SentenceTransformer
 
@@ -50,7 +51,10 @@ def _get_groq_client() -> Groq:
     global _groq_client
     if _groq_client is None:
         settings = get_settings()
-        _groq_client = Groq(api_key=settings.GROQ_API_KEY)
+        _groq_client = Groq(
+            api_key=settings.GROQ_API_KEY,
+            http_client=httpx.Client(timeout=60.0),
+        )
         logger.info("Groq client initialised.")
     return _groq_client
 

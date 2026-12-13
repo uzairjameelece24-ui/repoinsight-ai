@@ -9,6 +9,11 @@ app_port: 7860
 
 # RepoInsight AI
 
+**Live App:** https://repoinsight-ai-n1lw.vercel.app  
+**Live API:** https://uzairjameelece24-ui--repoinsight-ai-fastapi-app.modal.run/health
+
+![RepoInsight AI Screenshot](docs/screenshot.jpg)
+
 RepoInsight AI is a Retrieval-Augmented Generation (RAG) platform that lets you ask natural-language questions about any public GitHub repository and get grounded answers with exact file and line-level citations.
 
 ## Features
